@@ -3,19 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hello World - Node.js Server</title>
+    <title>Sine Wave Graph - Node.js Server</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         body {
             font-family: Arial, sans-serif;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
             margin: 0;
+            padding: 20px;
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
         }
         .container {
-            text-align: center;
+            max-width: 1200px;
+            margin: 0 auto;
             background: white;
             padding: 40px;
             border-radius: 10px;
@@ -23,19 +23,198 @@
         }
         h1 {
             color: #333;
-            margin-bottom: 20px;
+            margin-bottom: 10px;
+            text-align: center;
         }
-        p {
+        .subtitle {
             color: #666;
-            font-size: 18px;
+            font-size: 14px;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .chart-container {
+            position: relative;
+            height: 400px;
+            margin-top: 20px;
+        }
+        .loading {
+            text-align: center;
+            color: #666;
+            padding: 20px;
+        }
+        .error {
+            color: #d32f2f;
+            text-align: center;
+            padding: 20px;
+            background: #ffebee;
+            border-radius: 5px;
+            margin: 20px 0;
         }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>Hello World!</h1>
-        <p>Welcome to your Node.js web server</p>
+        <h1>Sine Wave Visualization</h1>
+        <p class="subtitle">sin(2πt / (24×60)) + X(t) where X(t) ~ N(0,1) - Updates every second</p>
+        <div id="loading" class="loading">Loading data...</div>
+        <div id="error" class="error" style="display: none;"></div>
+        <div class="chart-container">
+            <canvas id="sineWaveChart"></canvas>
+        </div>
     </div>
+
+    <script>
+        let chart = null;
+        let updateInterval = null;
+
+        async function fetchSineWaveData() {
+            try {
+                const response = await fetch('/api/sine-wave?points=200');
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+                return data;
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                throw error;
+            }
+        }
+
+        function createChart(data) {
+            const ctx = document.getElementById('sineWaveChart').getContext('2d');
+            
+            const chartData = {
+                labels: data.map(point => point.t.toFixed(1)),
+                datasets: [{
+                    label: 'sin(2πt / (24×60)) + X(t)',
+                    data: data.map(point => point.value),
+                    borderColor: 'rgb(102, 126, 234)',
+                    backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.4,
+                    pointRadius: 0
+                }]
+            };
+
+            const config = {
+                type: 'line',
+                data: chartData,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: {
+                        duration: 500
+                    },
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Time (minutes)'
+                            },
+                            ticks: {
+                                maxTicksLimit: 12
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Value'
+                            },
+                            // Adjusted range to accommodate noise (standard normal ±3 typically)
+                            min: -5,
+                            max: 5
+                        }
+                    },
+                    interaction: {
+                        mode: 'nearest',
+                        axis: 'x',
+                        intersect: false
+                    }
+                }
+            };
+
+            chart = new Chart(ctx, config);
+        }
+
+        function updateChart(data) {
+            if (!chart) {
+                return;
+            }
+            
+            chart.data.labels = data.map(point => point.t.toFixed(1));
+            chart.data.datasets[0].data = data.map(point => point.value);
+            chart.update('none'); // 'none' mode for faster updates without animation
+        }
+
+        async function loadChart() {
+            const loadingEl = document.getElementById('loading');
+            const errorEl = document.getElementById('error');
+            
+            try {
+                loadingEl.style.display = 'block';
+                errorEl.style.display = 'none';
+                
+                const data = await fetchSineWaveData();
+                loadingEl.style.display = 'none';
+                createChart(data);
+                
+                // Start auto-update every second
+                startAutoUpdate();
+            } catch (error) {
+                loadingEl.style.display = 'none';
+                errorEl.style.display = 'block';
+                errorEl.textContent = `Error loading data: ${error.message}`;
+            }
+        }
+
+        async function refreshChart() {
+            const errorEl = document.getElementById('error');
+            
+            try {
+                errorEl.style.display = 'none';
+                const data = await fetchSineWaveData();
+                updateChart(data);
+            } catch (error) {
+                errorEl.style.display = 'block';
+                errorEl.textContent = `Error refreshing data: ${error.message}`;
+            }
+        }
+
+        function startAutoUpdate() {
+            // Clear any existing interval
+            if (updateInterval) {
+                clearInterval(updateInterval);
+            }
+            
+            // Update every second (1000ms)
+            updateInterval = setInterval(refreshChart, 1000);
+        }
+
+        function stopAutoUpdate() {
+            if (updateInterval) {
+                clearInterval(updateInterval);
+                updateInterval = null;
+            }
+        }
+
+        // Load chart when page loads
+        window.addEventListener('DOMContentLoaded', loadChart);
+        
+        // Clean up on page unload
+        window.addEventListener('beforeunload', stopAutoUpdate);
+    </script>
 </body>
 </html>
 
