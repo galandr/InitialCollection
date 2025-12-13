@@ -1,0 +1,83 @@
+# Cursor Agent Rules for InitialCollection Project
+
+## Project Overview
+This is a machine learning project focused on Spotify data classification. The project uses Jupyter notebooks for data analysis and model development.
+
+## Technology Stack
+- **Python 3.6+**
+- **Data Science Libraries**: pandas, numpy, scikit-learn
+- **Deep Learning**: TensorFlow/Keras
+- **Visualization**: matplotlib, seaborn
+- **Notebook Environment**: Jupyter
+
+## Code Style & Best Practices
+
+### Python Code
+- Follow PEP 8 style guidelines
+- Use meaningful variable names
+- Add docstrings to functions and classes
+- Keep functions focused and single-purpose
+- Use type hints where appropriate
+
+### Data Science Practices
+- Always validate data before processing
+- Use train/test splits with appropriate random seeds for reproducibility
+- Include data exploration and visualization steps
+- Document feature engineering decisions
+- Save models and results for reproducibility
+
+### Jupyter Notebooks
+- Keep cells focused and well-documented
+- Use markdown cells to explain methodology
+- Clear outputs before committing (or use nbconvert)
+- Organize notebooks logically: data loading → exploration → preprocessing → modeling → evaluation
+
+## Common Tasks
+
+### Data Processing
+- Always check for missing values and handle them appropriately
+- Normalize/scale features when necessary
+- Use appropriate encoding for categorical variables
+- Validate data shapes and types
+
+### Model Development
+- Start with simple baseline models before complex architectures
+- Use early stopping and model checkpoints
+- Track and log model performance metrics
+- Compare multiple models before selecting the best one
+
+### Visualization
+- Use appropriate plot types for the data
+- Include labels, titles, and legends
+- Save figures with descriptive filenames
+- Use consistent color schemes
+
+## File Organization
+- Keep data files in the project root or a dedicated `data/` directory
+- Save models in a `models/` directory
+- Store visualizations in a `figures/` or `plots/` directory
+- Use descriptive filenames that indicate content
+
+## Dependencies
+- Always specify package versions in requirements.txt
+- Document any special installation requirements
+- Note any compatibility issues between library versions
+
+## Error Handling
+- Include try-except blocks for file operations
+- Validate inputs before processing
+- Provide meaningful error messages
+- Log errors appropriately
+
+## Performance Considerations
+- Use vectorized operations with pandas/numpy
+- Consider memory usage for large datasets
+- Optimize model training with appropriate batch sizes
+- Use GPU when available for deep learning tasks
+
+## Documentation
+- Comment complex logic and algorithms
+- Document assumptions and design decisions
+- Include references to external resources (papers, tutorials, etc.)
+- Keep README updated with project status and usage instructions
+
