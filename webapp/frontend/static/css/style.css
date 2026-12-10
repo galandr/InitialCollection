@@ -1,0 +1,90 @@
+:root {
+  --bg: #f7f7f8;
+  --panel: #ffffff;
+  --text: #1d1d1f;
+  --muted: #6b6b73;
+  --border: #e3e3e8;
+  --accent: #2f6fde;
+  --ok: #1f9d55;
+  --warn: #d08a00;
+  --err: #cc3333;
+  --flash: #e8f0ff;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16161a;
+    --panel: #1f1f24;
+    --text: #ececf1;
+    --muted: #9a9aa5;
+    --border: #2e2e36;
+    --accent: #6c9cff;
+    --flash: #24324d;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+h1 { font-size: 18px; margin: 0; }
+
+.status { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.status .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--warn); }
+.status[data-state="live"] .dot { background: var(--ok); }
+.status[data-state="error"] .dot { background: var(--err); }
+
+main { padding: 20px 24px; max-width: 1100px; margin: 0 auto; }
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  align-items: flex-end;
+  margin-bottom: 16px;
+}
+.stats > div { display: flex; flex-direction: column; }
+.stats .label { font-size: 12px; color: var(--muted); }
+.stats span:not(.label) { font-variant-numeric: tabular-nums; font-weight: 600; }
+.toggle { margin-left: auto; color: var(--muted); user-select: none; }
+
+.table-wrap {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  max-height: 70vh;
+  overflow: auto;
+}
+
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 12px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  font-weight: 600;
+  color: var(--muted);
+  z-index: 1;
+}
+td.meta { color: var(--muted); }
+
+tbody tr.new { animation: flash 1.2s ease-out; }
+@keyframes flash { from { background: var(--flash); } to { background: transparent; } }
+
+.hint { color: var(--muted); font-size: 12px; }

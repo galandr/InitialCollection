@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live CSV feed</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <header>
+    <h1>Live CSV feed</h1>
+    <div class="status" id="status" data-state="connecting">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="status-text">Connecting…</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="stats" aria-label="Feed statistics">
+      <div><span class="label">Source</span><span id="stat-source">–</span></div>
+      <div><span class="label">Rows received</span><span id="stat-count">0</span></div>
+      <div><span class="label">Latest seq</span><span id="stat-seq">–</span></div>
+      <div><span class="label">Interval</span><span id="stat-interval">–</span></div>
+      <label class="toggle"><input type="checkbox" id="pause"> Pause display</label>
+    </section>
+
+    <div class="table-wrap">
+      <table id="data-table">
+        <thead><tr id="table-head"></tr></thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+    <p class="hint" id="hint">Newest rows first. Showing at most <span id="max-rows"></span> rows.</p>
+  </main>
+
+  <script src="/config.js"></script>
+  <script src="/static/js/app.js" type="module"></script>
+</body>
+</html>

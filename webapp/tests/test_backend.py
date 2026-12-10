@@ -1,0 +1,83 @@
+import asyncio
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from backend.app import create_app
+from backend.csv_source import CsvRowCycler
+from backend.feed import RowFeed
+
+
+@pytest.fixture
+def csv_file(tmp_path: Path) -> Path:
+    path = tmp_path / "data.csv"
+    path.write_text("A,B,Name\n1,1.5,x\n2,2.5,y\n3,3.5,z\n", encoding="utf-8")
+    return path
+
+
+def test_cycler_wraps_to_first_row(csv_file):
+    cycler = CsvRowCycler(csv_file)
+    assert cycler.columns == ["A", "B", "Name"]
+    indices = [cycler.next_row()[0] for _ in range(7)]
+    assert indices == [0, 1, 2, 0, 1, 2, 0]
+
+
+def test_cycler_coerces_numbers(csv_file):
+    _, row = CsvRowCycler(csv_file).next_row()
+    assert row == {"A": 1, "B": 1.5, "Name": "x"}
+
+
+def test_cycler_rejects_empty_file(tmp_path):
+    path = tmp_path / "empty.csv"
+    path.write_text("A,B\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        CsvRowCycler(path)
+
+
+def test_feed_seq_history_and_rows_after(csv_file):
+    feed = RowFeed(CsvRowCycler(csv_file), history=4)
+    for _ in range(5):
+        feed.publish_next()
+    assert [r["seq"] for r in feed.history] == [2, 3, 4, 5]
+    assert [r["source_row"] for r in feed.history] == [1, 2, 0, 1]
+    assert [r["seq"] for r in feed.rows_after(3)] == [4, 5]
+    assert [r["seq"] for r in feed.rows_after(0, limit=2)] == [4, 5]
+
+
+def test_feed_ticks_on_interval(csv_file):
+    async def run():
+        feed = RowFeed(CsvRowCycler(csv_file), interval=0.05)
+        queue = feed.subscribe()
+        feed.start()
+        got = [await asyncio.wait_for(queue.get(), 1) for _ in range(4)]
+        await feed.stop()
+        return got
+
+    got = asyncio.run(run())
+    assert [r["seq"] for r in got] == [1, 2, 3, 4]
+    assert [r["source_row"] for r in got] == [0, 1, 2, 0]
+
+
+def test_rest_endpoints(csv_file):
+    app = create_app(csv_path=csv_file, start_feed=False)
+    with TestClient(app) as client:
+        feed = app.state.feed
+        for _ in range(3):
+            feed.publish_next()
+
+        schema = client.get("/api/table/schema").json()
+        assert schema["columns"] == ["A", "B", "Name"]
+        assert schema["source_rows"] == 3
+
+        body = client.get("/api/table/rows", params={"after": 1}).json()
+        assert body["latest_seq"] == 3
+        assert [r["seq"] for r in body["rows"]] == [2, 3]
+        assert body["rows"][0]["values"] == {"A": 2, "B": 2.5, "Name": "y"}
+
+
+def test_cors_allows_frontend_origin(csv_file):
+    app = create_app(csv_path=csv_file, start_feed=False, cors_origins=["http://localhost:8000"])
+    with TestClient(app) as client:
+        res = client.get("/api/health", headers={"Origin": "http://localhost:8000"})
+        assert res.headers["access-control-allow-origin"] == "http://localhost:8000"
