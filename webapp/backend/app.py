@@ -69,6 +69,7 @@ def create_app(
         feed = feed_of(request)
         return {
             "columns": feed.source.columns,
+            "column_types": feed.source.column_types,
             "source_rows": len(feed.source),
             "source_file": feed.source.path.name,
             "interval_seconds": feed.interval,

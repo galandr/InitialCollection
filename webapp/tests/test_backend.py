@@ -30,6 +30,17 @@ def test_cycler_coerces_numbers(csv_file):
     assert row == {"A": 1, "B": 1.5, "Name": "x"}
 
 
+def test_column_types(tmp_path):
+    path = tmp_path / "types.csv"
+    rows = "\n".join(f"{i},{i}.5,{i % 2 + 1},name{i}" for i in range(30))
+    path.write_text("Int,Float,Cat,Text\n" + rows + "\n", encoding="utf-8")
+    types = {t["name"]: t for t in CsvRowCycler(path).column_types}
+    assert types["Int"] == {"name": "Int", "type": "integer", "categorical": False, "min": 0, "max": 29}
+    assert types["Float"]["type"] == "float" and not types["Float"]["categorical"]
+    assert types["Cat"] == {"name": "Cat", "type": "integer", "categorical": True, "values": [1, 2], "min": 1, "max": 2}
+    assert types["Text"] == {"name": "Text", "type": "string", "categorical": False}
+
+
 def test_cycler_reads_gzip(tmp_path):
     path = tmp_path / "data.csv.gz"
     with gzip.open(path, "wt", encoding="utf-8") as fh:
@@ -98,6 +109,7 @@ def test_rest_endpoints(csv_file):
         schema = client.get("/api/table/schema").json()
         assert schema["columns"] == ["A", "B", "Name"]
         assert schema["source_rows"] == 3
+        assert [t["type"] for t in schema["column_types"]] == ["integer", "float", "string"]
 
         body = client.get("/api/table/rows", params={"after": 1}).json()
         assert body["latest_seq"] == 3

@@ -21,8 +21,10 @@ webapp/
 │       ├── index.html
 │       ├── css/style.css
 │       └── js/
-│           ├── app.js   # vanilla ES module: fetch + EventSource, table
-│           └── chart.js # dependency-free <canvas> line chart (Value, last 120 rows)
+│           ├── app.js     # vanilla ES module: fetch + EventSource, rows view, wiring
+│           ├── chart.js   # dependency-free <canvas> line chart (Value, last 120 rows)
+│           ├── filters.js # per-column filters matching each column's type
+│           └── pivot.js   # pivot table (group by rows × columns, aggregate a value)
 ├── data/sample.csv.gz   # default data: 1,000,000 rows, gzipped (~11 MB)
 ├── scripts/generate_data.py  # regenerates data/sample.csv.gz from ../SampleData.csv
 └── tests/
@@ -76,15 +78,35 @@ At one row per second, the full file takes about 11.6 days to play before wrappi
 
 - **Line chart of `Value`** above the table: last 120 rows, newest on the right; hover for a
   crosshair and a tooltip with value, seq, source row and time. Pure `<canvas>`, no library.
-- **Table**: newest rows first, at most 500 kept in the page.
-- **Pause display** freezes both; rows that arrive meanwhile are applied on resume.
+  The chart always shows the raw feed; filters do not apply to it.
+- **Filters**, one per column, chosen from the column type the backend reports
+  (`column_types` in `/api/table/schema`, derived from the pandas dtypes):
+  - few distinct values (≤ 20, e.g. `Category`) → checkboxes, one per value
+  - integer / float → min–max range
+  - text → case-insensitive "contains"
+
+  Filters combine with AND and apply to both views. "Matching filters" shows how many of the
+  rows held in the page match.
+- **Rows view**: newest first, at most 500 matching rows drawn.
+- **Pivot view**: pick *Rows* and optional *Columns* (integer, text or few-valued columns),
+  an *Aggregate* (count, sum, mean, min, max) and its *Value* column (numeric). Row, column
+  and grand totals are aggregated from the underlying rows, so mean/min/max totals are exact.
+  It recomputes live as rows arrive.
+- The page keeps the newest 1,000 rows; filters and the pivot work on those.
+- **Pause display** freezes the chart and both views; rows that arrive meanwhile are applied on
+  resume. Filters and pivot settings still work on the frozen rows.
+
+Filtering and pivoting are written from scratch (~350 lines of JS) rather than with a grid
+library: AG Grid's pivoting is in its paid Enterprise edition, the free alternatives either lack
+pivoting (Tabulator) or need jQuery (PivotTable.js), and FINOS Perspective — the best free fit —
+means vendoring several MB of WebAssembly for a 4-column table.
 
 ## Data server API
 
 | Endpoint | Description |
 |----------|-------------|
 | `GET /api/health` | `{"status": "ok", "seq": <latest seq>}` |
-| `GET /api/table/schema` | Column names, number of source rows, file name, interval |
+| `GET /api/table/schema` | Column names and types (`column_types`: type, categorical, values, min/max), number of source rows, file name, interval |
 | `GET /api/table/rows?after=N&limit=M` | Buffered rows with `seq > N` (newest `M` if given) |
 | `GET /api/table/stream?after=N` | SSE stream: replays buffered rows with `seq > N`, then one `row` event per tick. Honors `Last-Event-ID`, so browser reconnects resume without gaps. |
 

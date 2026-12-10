@@ -21,6 +21,7 @@
       <div><span class="label">Rows received</span><span id="stat-count">0</span></div>
       <div><span class="label">Latest seq</span><span id="stat-seq">–</span></div>
       <div><span class="label">Interval</span><span id="stat-interval">–</span></div>
+      <div><span class="label">Matching filters</span><span id="stat-matching">–</span></div>
       <label class="toggle"><input type="checkbox" id="pause"> Pause display</label>
     </section>
 
@@ -29,13 +30,33 @@
       <div class="chart" id="chart"></div>
     </section>
 
-    <div class="table-wrap">
-      <table id="data-table">
-        <thead><tr id="table-head"></tr></thead>
-        <tbody id="table-body"></tbody>
-      </table>
-    </div>
-    <p class="hint" id="hint">Newest rows first. Showing at most <span id="max-rows"></span> rows.</p>
+    <section class="data-panel" aria-label="Data">
+      <div class="toolbar">
+        <div class="tabs" role="tablist" aria-label="View">
+          <button type="button" role="tab" data-view="rows" aria-selected="true">Rows</button>
+          <button type="button" role="tab" data-view="pivot" aria-selected="false">Pivot</button>
+        </div>
+        <div class="filters" id="filters" aria-label="Filters"></div>
+      </div>
+
+      <div id="rows-view">
+        <div class="table-wrap">
+          <table id="data-table">
+            <thead><tr id="table-head"></tr></thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+        <p class="hint">Newest rows first. Showing at most <span id="max-rows"></span> matching rows.</p>
+      </div>
+
+      <div id="pivot-view" hidden>
+        <div class="pivot-controls" id="pivot-controls"></div>
+        <div class="table-wrap">
+          <table id="pivot-table" class="pivot"></table>
+        </div>
+        <p class="hint">The pivot updates live; it uses the newest <span id="buffer-size"></span> rows that match the filters.</p>
+      </div>
+    </section>
   </main>
 
   <script src="/config.js"></script>

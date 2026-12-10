@@ -2,8 +2,11 @@
 // Talks to the data server (backend) over REST for the schema and SSE for the rows.
 
 import { LineChart } from "./chart.js";
+import { FilterBar } from "./filters.js";
+import { PivotView } from "./pivot.js";
 
-const MAX_ROWS = 500;
+const MAX_ROWS = 500; // rows drawn in the rows view
+const BUFFER_SIZE = 1000; // rows kept in the page; filters and the pivot work on these
 const CHART_WINDOW = 120; // points shown in the chart (2 minutes at 1 row/s)
 const CHART_COLUMN = "Value";
 
@@ -22,13 +25,26 @@ const el = {
   interval: document.getElementById("stat-interval"),
   pause: document.getElementById("pause"),
   maxRows: document.getElementById("max-rows"),
+  bufferSize: document.getElementById("buffer-size"),
+  matching: document.getElementById("stat-matching"),
+  filters: document.getElementById("filters"),
+  tabs: document.querySelectorAll(".tabs [role=tab]"),
+  rowsView: document.getElementById("rows-view"),
+  pivotView: document.getElementById("pivot-view"),
+  pivotControls: document.getElementById("pivot-controls"),
+  pivotTable: document.getElementById("pivot-table"),
 };
 
 let columns = [];
 let received = 0;
 let pending = []; // rows that arrived while the display was paused
+const buffer = []; // newest BUFFER_SIZE rows, oldest first
+let view = "rows";
+let filterBar = null;
+let pivotView = null;
 
 el.maxRows.textContent = MAX_ROWS;
+el.bufferSize.textContent = BUFFER_SIZE.toLocaleString();
 document.getElementById("chart-window").textContent = CHART_WINDOW;
 const chart = new LineChart(document.getElementById("chart"), { windowSize: CHART_WINDOW, label: CHART_COLUMN });
 
@@ -71,6 +87,49 @@ function buildRow(record, animate) {
   return tr;
 }
 
+// --- filtering, rows view and pivot view ------------------------------------------
+
+function matching(records) {
+  return filterBar ? records.filter((r) => filterBar.matches(r.values)) : records;
+}
+
+function updateMatchStat() {
+  const n = filterBar && filterBar.activeCount ? matching(buffer).length : buffer.length;
+  el.matching.textContent = filterBar && filterBar.activeCount
+    ? `${n.toLocaleString()} of ${buffer.length.toLocaleString()}`
+    : `all ${buffer.length.toLocaleString()}`;
+}
+
+function renderRowsView() {
+  const rows = matching(buffer).slice(-MAX_ROWS);
+  const frag = document.createDocumentFragment();
+  for (let i = rows.length - 1; i >= 0; i--) frag.appendChild(buildRow(rows[i], false));
+  el.body.replaceChildren(frag);
+}
+
+let pivotFrame = null;
+function schedulePivot() {
+  if (pivotFrame) return;
+  pivotFrame = requestAnimationFrame(() => {
+    pivotFrame = null;
+    pivotView.render(matching(buffer));
+  });
+}
+
+function refresh() {
+  updateMatchStat();
+  if (view === "rows") renderRowsView();
+  else schedulePivot();
+}
+
+function setView(next) {
+  view = next;
+  for (const tab of el.tabs) tab.setAttribute("aria-selected", String(tab.dataset.view === view));
+  el.rowsView.hidden = view !== "rows";
+  el.pivotView.hidden = view !== "pivot";
+  refresh();
+}
+
 function addRows(records, animate) {
   if (!records.length) return;
   chart.push(...records.slice(-CHART_WINDOW).map((r) => ({
@@ -79,20 +138,31 @@ function addRows(records, animate) {
     sourceRow: r.source_row,
     value: typeof r.values[CHART_COLUMN] === "number" ? r.values[CHART_COLUMN] : null,
   })));
+
+  buffer.push(...records);
+  if (buffer.length > BUFFER_SIZE) buffer.splice(0, buffer.length - BUFFER_SIZE);
+  updateMatchStat();
+
+  if (view === "pivot") {
+    schedulePivot();
+    return;
+  }
+  const shown = matching(records);
+  if (!shown.length) return;
   const frag = document.createDocumentFragment();
   // Newest first: the last record goes on top.
-  for (let i = records.length - 1; i >= 0; i--) frag.appendChild(buildRow(records[i], animate));
+  for (let i = shown.length - 1; i >= 0; i--) frag.appendChild(buildRow(shown[i], animate));
   el.body.prepend(frag);
   while (el.body.rows.length > MAX_ROWS) el.body.deleteRow(-1);
 }
 
 function onRecord(record) {
   received += 1;
-  el.count.textContent = received;
+  el.count.textContent = received.toLocaleString();
   el.seq.textContent = record.seq;
   if (el.pause.checked) {
     pending.push(record);
-    if (pending.length > MAX_ROWS) pending = pending.slice(-MAX_ROWS);
+    if (pending.length > BUFFER_SIZE) pending = pending.slice(-BUFFER_SIZE);
   } else {
     addRows([record], true);
   }
@@ -105,11 +175,16 @@ el.pause.addEventListener("change", () => {
   }
 });
 
+for (const tab of el.tabs) tab.addEventListener("click", () => setView(tab.dataset.view));
+
 async function loadSchema() {
   const res = await fetch(`${backendUrl}/api/table/schema`);
   if (!res.ok) throw new Error(`schema request failed: HTTP ${res.status}`);
   const schema = await res.json();
   columns = schema.columns;
+  const columnTypes = schema.column_types || columns.map((name) => ({ name, type: "string", categorical: false }));
+  filterBar = new FilterBar(el.filters, columnTypes, refresh);
+  pivotView = new PivotView(el.pivotControls, el.pivotTable, columnTypes, () => schedulePivot());
   el.source.textContent = `${schema.source_file} (${schema.source_rows.toLocaleString()} rows)`;
   el.interval.textContent = `${schema.interval_seconds}s`;
   renderHeader();

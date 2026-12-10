@@ -127,3 +127,110 @@ tbody tr.new { animation: flash 1.2s ease-out; }
 }
 .chart-tooltip strong { font-size: 14px; }
 .chart-tooltip span { font-size: 12px; color: var(--muted); }
+
+/* --- data panel: view tabs, filters, pivot --------------------------------------- */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 20px;
+  margin-bottom: 12px;
+}
+
+.tabs {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--panel);
+}
+.tabs button {
+  font: inherit;
+  padding: 6px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.tabs button + button { border-left: 1px solid var(--border); }
+.tabs button[aria-selected="true"] { background: var(--accent); color: #fff; }
+
+.filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; }
+.filter {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.filter legend {
+  float: left;            /* lets the legend sit inline in the flex row */
+  margin-right: 6px;
+  padding: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.filter.active legend { color: var(--accent); font-weight: 600; }
+.filter input[type="number"], .filter input[type="search"] {
+  width: 84px;
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+}
+.filter input[type="search"] { width: 120px; }
+.filter .dash { color: var(--muted); }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+}
+.chip:has(input:not(:checked)) { color: var(--muted); text-decoration: line-through; }
+.chip input { margin: 0; accent-color: var(--accent); }
+
+.link-button {
+  font: inherit;
+  font-size: 13px;
+  border: 0;
+  padding: 4px 0;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.pivot-controls { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 12px; }
+.pivot-control { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
+.pivot-control[hidden] { display: none; }
+.pivot-control select {
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  min-width: 120px;
+}
+
+table.pivot caption {
+  caption-side: top;
+  text-align: left;
+  padding: 8px 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+table.pivot th.group { text-align: center; }
+table.pivot th.row-key { text-align: left; font-weight: 600; color: var(--text); position: static; }
+table.pivot .total { font-weight: 600; }
+table.pivot tfoot td, table.pivot tfoot th { border-top: 2px solid var(--border); border-bottom: 0; font-weight: 600; }

@@ -24,6 +24,36 @@ def _to_json_value(value: Any) -> Any:
     return value
 
 
+CATEGORICAL_MAX_UNIQUE = 20  # columns with at most this many distinct values get a checkbox filter
+
+
+def describe_column(series: pd.Series) -> dict[str, Any]:
+    """Type information the frontend uses to pick a filter and pivot options for a column.
+
+    type: "integer" | "float" | "boolean" | "string"
+    categorical: few distinct values -> filter by picking values, can be pivoted on
+    values: the distinct values (categorical columns only); min/max for numeric columns
+    """
+    if pd.api.types.is_bool_dtype(series):
+        kind = "boolean"
+    elif pd.api.types.is_integer_dtype(series):
+        kind = "integer"
+    elif pd.api.types.is_float_dtype(series):
+        kind = "float"
+    else:
+        kind = "string"
+
+    info: dict[str, Any] = {"name": str(series.name), "type": kind}
+    distinct = series.dropna().unique()
+    info["categorical"] = kind != "float" and len(distinct) <= CATEGORICAL_MAX_UNIQUE
+    if info["categorical"]:
+        info["values"] = sorted(_to_json_value(v) for v in distinct)
+    if kind in ("integer", "float") and len(distinct):
+        info["min"] = _to_json_value(series.min())
+        info["max"] = _to_json_value(series.max())
+    return info
+
+
 class CsvRowCycler:
     """Holds the rows of a CSV file and returns them in order, restarting at the first row."""
 
@@ -42,6 +72,7 @@ class CsvRowCycler:
 
         self.frame = df
         self.columns: list[str] = list(df.columns)
+        self.column_types: list[dict[str, Any]] = [describe_column(df[c]) for c in self.columns]
         # One numpy array per column: indexing a single row is cheap and avoids building
         # a pandas Series on every tick.
         self._arrays = [df[c].to_numpy() for c in self.columns]
