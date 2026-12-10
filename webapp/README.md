@@ -4,7 +4,7 @@ Two independently runnable Python modules:
 
 | Module     | Default port | Role |
 |------------|--------------|------|
-| `backend`  | 8001 | Data server. Loads a CSV file and publishes one more row every second, wrapping to the first row after the last. Exposes REST + Server-Sent Events. |
+| `backend`  | 8001 | Data server. Loads a CSV file with pandas (gzip/zip/bz2/xz read transparently) and publishes one more row every second, wrapping to the first row after the last. Exposes REST + Server-Sent Events. |
 | `frontend` | 8000 | Serves the web page. All JavaScript/CSS is plain static files in `frontend/static/` — no Node.js, npm, bundler or CDN. |
 
 ```
@@ -20,8 +20,11 @@ webapp/
 │   └── static/
 │       ├── index.html
 │       ├── css/style.css
-│       └── js/app.js    # vanilla ES module, uses fetch + EventSource
-├── data/sample.csv      # default data (copy of ../SampleData.csv)
+│       └── js/
+│           ├── app.js   # vanilla ES module: fetch + EventSource, table
+│           └── chart.js # dependency-free <canvas> line chart (Value, last 120 rows)
+├── data/sample.csv.gz   # default data: 1,000,000 rows, gzipped (~11 MB)
+├── scripts/generate_data.py  # regenerates data/sample.csv.gz from ../SampleData.csv
 └── tests/
 ```
 
@@ -55,6 +58,26 @@ so it works both on `localhost` and from another machine. Set `BACKEND_URL` when
 lives elsewhere. The backend allows all CORS origins by default; restrict with
 `CORS_ORIGINS=http://myhost:8000`. `FEED_HISTORY` (default 1000) sets how many published rows
 the backend keeps for replay. `--reload` on either module enables auto-reload during development.
+
+## Data
+
+`data/sample.csv.gz` has 1,000,000 rows. The first 23 are the repository's `SampleData.csv`;
+the rest are synthetic rows drawn to match its statistics (uniform `X`, log-normal `Y`,
+`Category` frequency, and `Value` from a linear fit on X/Y/Category plus residual noise).
+Regenerate it reproducibly (same seed → same bytes):
+
+```bash
+python scripts/generate_data.py --rows 1000000 --seed 42
+```
+
+At one row per second, the full file takes about 11.6 days to play before wrapping to row 1.
+
+## Page
+
+- **Line chart of `Value`** above the table: last 120 rows, newest on the right; hover for a
+  crosshair and a tooltip with value, seq, source row and time. Pure `<canvas>`, no library.
+- **Table**: newest rows first, at most 500 kept in the page.
+- **Pause display** freezes both; rows that arrive meanwhile are applied on resume.
 
 ## Data server API
 

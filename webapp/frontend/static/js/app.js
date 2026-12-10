@@ -1,7 +1,11 @@
 // Live table client. Plain ES module, no build step, no external dependencies.
 // Talks to the data server (backend) over REST for the schema and SSE for the rows.
 
+import { LineChart } from "./chart.js";
+
 const MAX_ROWS = 500;
+const CHART_WINDOW = 120; // points shown in the chart (2 minutes at 1 row/s)
+const CHART_COLUMN = "Value";
 
 const config = window.APP_CONFIG || {};
 const backendUrl = (config.backendUrl ||
@@ -25,6 +29,8 @@ let received = 0;
 let pending = []; // rows that arrived while the display was paused
 
 el.maxRows.textContent = MAX_ROWS;
+document.getElementById("chart-window").textContent = CHART_WINDOW;
+const chart = new LineChart(document.getElementById("chart"), { windowSize: CHART_WINDOW, label: CHART_COLUMN });
 
 function setStatus(state, text) {
   el.status.dataset.state = state;
@@ -67,6 +73,12 @@ function buildRow(record, animate) {
 
 function addRows(records, animate) {
   if (!records.length) return;
+  chart.push(...records.slice(-CHART_WINDOW).map((r) => ({
+    seq: r.seq,
+    timestamp: r.timestamp,
+    sourceRow: r.source_row,
+    value: typeof r.values[CHART_COLUMN] === "number" ? r.values[CHART_COLUMN] : null,
+  })));
   const frag = document.createDocumentFragment();
   // Newest first: the last record goes on top.
   for (let i = records.length - 1; i >= 0; i--) frag.appendChild(buildRow(records[i], animate));
@@ -98,7 +110,7 @@ async function loadSchema() {
   if (!res.ok) throw new Error(`schema request failed: HTTP ${res.status}`);
   const schema = await res.json();
   columns = schema.columns;
-  el.source.textContent = `${schema.source_file} (${schema.source_rows} rows)`;
+  el.source.textContent = `${schema.source_file} (${schema.source_rows.toLocaleString()} rows)`;
   el.interval.textContent = `${schema.interval_seconds}s`;
   renderHeader();
 }

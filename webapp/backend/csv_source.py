@@ -1,23 +1,27 @@
-"""Load a CSV file and hand out its rows one at a time, wrapping around at the end."""
+"""Load a CSV file with pandas and hand out its rows one at a time, wrapping around at the end.
+
+Compressed files (.csv.gz, .csv.bz2, .csv.zip, .csv.xz, .csv.zst) are read transparently.
+"""
 
 from __future__ import annotations
 
-import csv
+import math
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+import pandas as pd
 
-def _coerce(value: str) -> Any:
-    """Convert a CSV cell to int or float when possible, otherwise keep the string."""
-    text = value.strip()
-    if text == "":
+
+def _to_json_value(value: Any) -> Any:
+    """Turn a numpy/pandas scalar into a plain Python value; missing values become None."""
+    if value is None or value is pd.NA or value is pd.NaT:
         return None
-    for cast in (int, float):
-        try:
-            return cast(text)
-        except ValueError:
-            continue
-    return text
+    if isinstance(value, np.generic):
+        value = value.item()
+    if isinstance(value, float) and math.isnan(value):
+        return None
+    return value
 
 
 class CsvRowCycler:
@@ -28,28 +32,27 @@ class CsvRowCycler:
         if not self.path.is_file():
             raise FileNotFoundError(f"CSV file not found: {self.path}")
 
-        with self.path.open(newline="", encoding="utf-8-sig") as fh:
-            reader = csv.reader(fh)
-            try:
-                header = next(reader)
-            except StopIteration:
-                raise ValueError(f"CSV file is empty: {self.path}") from None
-            self.columns: list[str] = [h.strip() for h in header]
-            self.rows: list[list[Any]] = [
-                [_coerce(cell) for cell in row] for row in reader if any(c.strip() for c in row)
-            ]
-
-        if not self.rows:
+        try:
+            df = pd.read_csv(self.path, skip_blank_lines=True)
+        except pd.errors.EmptyDataError:
+            raise ValueError(f"CSV file is empty: {self.path}") from None
+        df.columns = [str(c).strip() for c in df.columns]
+        if df.empty:
             raise ValueError(f"CSV file has a header but no data rows: {self.path}")
 
+        self.frame = df
+        self.columns: list[str] = list(df.columns)
+        # One numpy array per column: indexing a single row is cheap and avoids building
+        # a pandas Series on every tick.
+        self._arrays = [df[c].to_numpy() for c in self.columns]
         self._position = 0
 
     def __len__(self) -> int:
-        return len(self.rows)
+        return len(self.frame)
 
     def next_row(self) -> tuple[int, dict[str, Any]]:
         """Return (source_row_index, row_as_dict) and advance, wrapping to row 0 after the last."""
         index = self._position
-        values = self.rows[index]
-        self._position = (index + 1) % len(self.rows)
-        return index, dict(zip(self.columns, values))
+        row = {c: _to_json_value(a[index]) for c, a in zip(self.columns, self._arrays)}
+        self._position = (index + 1) % len(self.frame)
+        return index, row

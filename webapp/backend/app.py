@@ -16,7 +16,7 @@ from fastapi.responses import StreamingResponse
 from .csv_source import CsvRowCycler
 from .feed import RowFeed
 
-DEFAULT_CSV = Path(__file__).resolve().parent.parent / "data" / "sample.csv"
+DEFAULT_CSV = Path(__file__).resolve().parent.parent / "data" / "sample.csv.gz"
 KEEPALIVE_SECONDS = 15.0
 
 

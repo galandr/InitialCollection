@@ -1,4 +1,6 @@
 import asyncio
+import gzip
+import json
 from pathlib import Path
 
 import pytest
@@ -26,6 +28,33 @@ def test_cycler_wraps_to_first_row(csv_file):
 def test_cycler_coerces_numbers(csv_file):
     _, row = CsvRowCycler(csv_file).next_row()
     assert row == {"A": 1, "B": 1.5, "Name": "x"}
+
+
+def test_cycler_reads_gzip(tmp_path):
+    path = tmp_path / "data.csv.gz"
+    with gzip.open(path, "wt", encoding="utf-8") as fh:
+        fh.write("A,B\n1,2.5\n3,4.5\n")
+    cycler = CsvRowCycler(path)
+    assert len(cycler) == 2
+    assert cycler.next_row() == (0, {"A": 1, "B": 2.5})
+
+
+def test_cycler_values_are_json_safe(tmp_path):
+    path = tmp_path / "gaps.csv"
+    path.write_text("A,B,C\n1,,x\n2,3.5,\n", encoding="utf-8")
+    cycler = CsvRowCycler(path)
+    rows = [cycler.next_row()[1] for _ in range(2)]
+    assert rows == [{"A": 1, "B": None, "C": "x"}, {"A": 2, "B": 3.5, "C": None}]
+    assert type(rows[0]["A"]) is int  # plain Python types, not numpy scalars
+    json.dumps(rows, allow_nan=False)
+
+
+def test_default_dataset_has_a_million_rows():
+    from backend.app import DEFAULT_CSV
+
+    cycler = CsvRowCycler(DEFAULT_CSV)
+    assert len(cycler) == 1_000_000
+    assert cycler.columns == ["X", "Y", "Category", "Value"]
 
 
 def test_cycler_rejects_empty_file(tmp_path):

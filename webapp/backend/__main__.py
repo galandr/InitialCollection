@@ -12,7 +12,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m backend", description=__doc__)
     parser.add_argument("--host", default=os.environ.get("BACKEND_HOST", "127.0.0.1"))
     parser.add_argument("--port", type=int, default=int(os.environ.get("BACKEND_PORT", "8001")))
-    parser.add_argument("--csv", help="CSV file to serve (env DATA_CSV, default data/sample.csv)")
+    parser.add_argument("--csv", help="CSV file to serve (env DATA_CSV, default data/sample.csv.gz; .gz/.zip/.bz2/.xz work)")
     parser.add_argument("--interval", type=float, help="Seconds between rows (env FEED_INTERVAL, default 1)")
     parser.add_argument("--reload", action="store_true", help="Auto-reload on code changes (development)")
     args = parser.parse_args()
