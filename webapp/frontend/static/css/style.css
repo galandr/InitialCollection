@@ -1,0 +1,236 @@
+:root {
+  --bg: #f7f7f8;
+  --panel: #ffffff;
+  --text: #1d1d1f;
+  --muted: #6b6b73;
+  --border: #e3e3e8;
+  --accent: #2f6fde;
+  --ok: #1f9d55;
+  --warn: #d08a00;
+  --err: #cc3333;
+  --flash: #e8f0ff;
+  --series-1: #257de0;   /* chart line (validated categorical slot 1, light) */
+  --grid: #ececf0;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16161a;
+    --panel: #1f1f24;
+    --text: #ececf1;
+    --muted: #9a9aa5;
+    --border: #2e2e36;
+    --accent: #6c9cff;
+    --flash: #24324d;
+    --series-1: #338ced; /* same hue stepped for the dark surface */
+    --grid: #2a2a31;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+h1 { font-size: 18px; margin: 0; }
+
+.status { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.status .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--warn); }
+.status[data-state="live"] .dot { background: var(--ok); }
+.status[data-state="error"] .dot { background: var(--err); }
+
+main { padding: 20px 24px; max-width: 1100px; margin: 0 auto; }
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  align-items: flex-end;
+  margin-bottom: 16px;
+}
+.stats > div { display: flex; flex-direction: column; }
+.stats .label { font-size: 12px; color: var(--muted); }
+.stats span:not(.label) { font-variant-numeric: tabular-nums; font-weight: 600; }
+.toggle { margin-left: auto; color: var(--muted); user-select: none; }
+
+.table-wrap {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  max-height: 70vh;
+  overflow: auto;
+}
+
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 12px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  font-weight: 600;
+  color: var(--muted);
+  z-index: 1;
+}
+td.meta { color: var(--muted); }
+
+tbody tr.new { animation: flash 1.2s ease-out; }
+@keyframes flash { from { background: var(--flash); } to { background: transparent; } }
+
+.hint { color: var(--muted); font-size: 12px; }
+
+.chart-panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 12px 4px;
+  margin-bottom: 16px;
+}
+.chart-panel h2 { font-size: 14px; margin: 0 0 4px 4px; }
+.chart-panel .subtitle { font-weight: 400; color: var(--muted); }
+
+.chart {
+  --surface-1: var(--panel);
+  --text-secondary: var(--muted);
+  position: relative;
+  height: 240px;
+}
+.chart canvas { display: block; touch-action: none; }
+
+.chart-tooltip {
+  position: absolute;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.chart-tooltip strong { font-size: 14px; }
+.chart-tooltip span { font-size: 12px; color: var(--muted); }
+
+/* --- data panel: view tabs, filters, pivot --------------------------------------- */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 20px;
+  margin-bottom: 12px;
+}
+
+.tabs {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--panel);
+}
+.tabs button {
+  font: inherit;
+  padding: 6px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.tabs button + button { border-left: 1px solid var(--border); }
+.tabs button[aria-selected="true"] { background: var(--accent); color: #fff; }
+
+.filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; }
+.filter {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.filter legend {
+  float: left;            /* lets the legend sit inline in the flex row */
+  margin-right: 6px;
+  padding: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.filter.active legend { color: var(--accent); font-weight: 600; }
+.filter input[type="number"], .filter input[type="search"] {
+  width: 84px;
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+}
+.filter input[type="search"] { width: 120px; }
+.filter .dash { color: var(--muted); }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+}
+.chip:has(input:not(:checked)) { color: var(--muted); text-decoration: line-through; }
+.chip input { margin: 0; accent-color: var(--accent); }
+
+.link-button {
+  font: inherit;
+  font-size: 13px;
+  border: 0;
+  padding: 4px 0;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.pivot-controls { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 12px; }
+.pivot-control { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
+.pivot-control[hidden] { display: none; }
+.pivot-control select {
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  min-width: 120px;
+}
+
+table.pivot caption {
+  caption-side: top;
+  text-align: left;
+  padding: 8px 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+table.pivot th.group { text-align: center; }
+table.pivot th.row-key { text-align: left; font-weight: 600; color: var(--text); position: static; }
+table.pivot .total { font-weight: 600; }
+table.pivot tfoot td, table.pivot tfoot th { border-top: 2px solid var(--border); border-bottom: 0; font-weight: 600; }
