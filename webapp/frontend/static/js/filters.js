@@ -69,9 +69,10 @@ export class FilterBar {
         el.addEventListener("input", changed);
         return el;
       };
-      const fmt = (v) => (v === undefined ? "" : Number.isInteger(v) ? String(v) : v.toFixed(2));
-      const min = input("min", `min ${fmt(col.min)}`);
-      const max = input("max", `max ${fmt(col.max)}`);
+      // Placeholders show the data range rounded outward so they fit the input.
+      const fmt = (v, round) => (v === undefined ? "" : String(round(v)));
+      const min = input("min", `min ${fmt(col.min, Math.floor)}`);
+      const max = input("max", `max ${fmt(col.max, Math.ceil)}`);
       const dash = document.createElement("span");
       dash.textContent = "–";
       dash.className = "dash";
