@@ -107,19 +107,11 @@ function renderRowsView() {
   el.body.replaceChildren(frag);
 }
 
-let pivotFrame = null;
-function schedulePivot() {
-  if (pivotFrame) return;
-  pivotFrame = requestAnimationFrame(() => {
-    pivotFrame = null;
-    pivotView.render(matching(buffer));
-  });
-}
-
 function refresh() {
+  // Filters changed (or the view was switched): the one case that redraws a whole view.
   updateMatchStat();
   if (view === "rows") renderRowsView();
-  else schedulePivot();
+  else pivotView.rebuild(matching(buffer));
 }
 
 function setView(next) {
@@ -140,14 +132,15 @@ function addRows(records, animate) {
   })));
 
   buffer.push(...records);
-  if (buffer.length > BUFFER_SIZE) buffer.splice(0, buffer.length - BUFFER_SIZE);
+  const evicted = buffer.length > BUFFER_SIZE ? buffer.splice(0, buffer.length - BUFFER_SIZE) : [];
   updateMatchStat();
 
+  const shown = matching(records);
   if (view === "pivot") {
-    schedulePivot();
+    // Incremental: only the cells these rows (and the rows leaving the buffer) belong to change.
+    pivotView.apply(shown, matching(evicted));
     return;
   }
-  const shown = matching(records);
   if (!shown.length) return;
   const frag = document.createDocumentFragment();
   // Newest first: the last record goes on top.
@@ -184,7 +177,8 @@ async function loadSchema() {
   columns = schema.columns;
   const columnTypes = schema.column_types || columns.map((name) => ({ name, type: "string", categorical: false }));
   filterBar = new FilterBar(el.filters, columnTypes, refresh);
-  pivotView = new PivotView(el.pivotControls, el.pivotTable, columnTypes, () => schedulePivot());
+  pivotView = new PivotView(el.pivotControls, el.pivotTable, columnTypes,
+    () => pivotView.rebuild(matching(buffer)));
   el.source.textContent = `${schema.source_file} (${schema.source_rows.toLocaleString()} rows)`;
   el.interval.textContent = `${schema.interval_seconds}s`;
   renderHeader();

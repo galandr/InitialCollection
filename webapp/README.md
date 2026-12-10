@@ -91,12 +91,15 @@ At one row per second, the full file takes about 11.6 days to play before wrappi
 - **Pivot view**: pick *Rows* and optional *Columns* (integer, text or few-valued columns),
   an *Aggregate* (count, sum, mean, min, max) and its *Value* column (numeric). Row, column
   and grand totals are aggregated from the underlying rows, so mean/min/max totals are exact.
-  It recomputes live as rows arrive.
+  Updates are incremental: each arriving row (and each row leaving the page buffer) changes only
+  its cell, its row and column totals and the grand total, which briefly highlight; a new row or
+  column key inserts just that row or column. The table is rebuilt only when you change the pivot
+  settings or the filters.
 - The page keeps the newest 1,000 rows; filters and the pivot work on those.
 - **Pause display** freezes the chart and both views; rows that arrive meanwhile are applied on
   resume. Filters and pivot settings still work on the frozen rows.
 
-Filtering and pivoting are written from scratch (~350 lines of JS) rather than with a grid
+Filtering and pivoting are written from scratch (~500 lines of JS) rather than with a grid
 library: AG Grid's pivoting is in its paid Enterprise edition, the free alternatives either lack
 pivoting (Tabulator) or need jQuery (PivotTable.js), and FINOS Perspective — the best free fit —
 means vendoring several MB of WebAssembly for a 4-column table.
